@@ -15,8 +15,9 @@ import {
 import type { AgentInfo } from '@/hooks/useAgents';
 import { useAgentSubscriptions } from '@/hooks/useAgentSubscriptions';
 import { useAssetInfo } from '@/hooks/useAssetInfo';
+import { useAssetDecimals } from '@/hooks/useAssetDecimals';
 import { getAsset, getMarketplace } from '@/lib/contracts';
-import { MARKETPLACE_ADDRESS, ASSET_ADDRESS } from '@/lib/constants';
+import { MARKETPLACE_ADDRESS, ASSET_ADDRESS, canMintAsset } from '@/lib/constants';
 import { fmtUSD, shortAddr, fmtDate } from '@/lib/format';
 import { askAI } from '@/lib/ai';
 import { fetchAgentInteractions, logAgentInteraction, type AgentInteraction } from '@/lib/supabase';
@@ -43,6 +44,7 @@ function fmtPeriod(seconds: bigint): string {
 
 export function AgentPage({ agent, provider, address, isCorrectChain, onBack, pushToast, updateToast, onAction }: Props) {
   const [refreshKey, setRefreshKey] = useState(0);
+  const decimals = useAssetDecimals();
   const bump = () => {
     setRefreshKey((k) => k + 1);
     onAction();
@@ -81,7 +83,7 @@ export function AgentPage({ agent, provider, address, isCorrectChain, onBack, pu
             </div>
           </div>
           <div className="text-right">
-            <p className="text-2xl font-bold text-white">${fmtUSD(agent.pricePerPeriod)}</p>
+            <p className="text-2xl font-bold text-white">${fmtUSD(agent.pricePerPeriod, decimals)}</p>
             <p className="text-xs text-slate-500">per {fmtPeriod(agent.periodDuration)}</p>
           </div>
         </div>
@@ -94,7 +96,7 @@ export function AgentPage({ agent, provider, address, isCorrectChain, onBack, pu
             <CheckCircle2 className="w-3.5 h-3.5" /> {agent.completedPeriods.toString()} confirmed deliveries
           </span>
           <span className="flex items-center gap-1">
-            <Sparkles className="w-3.5 h-3.5" /> ${fmtUSD(agent.totalRevenue)} paid out
+            <Sparkles className="w-3.5 h-3.5" /> ${fmtUSD(agent.totalRevenue, decimals)} paid out
           </span>
           {!agent.active && <span className="text-amber-400 font-semibold">Paused by operator</span>}
         </div>
@@ -103,6 +105,7 @@ export function AgentPage({ agent, provider, address, isCorrectChain, onBack, pu
       <div className="grid lg:grid-cols-2 gap-6">
         <SubscribeCard
           agent={agent}
+          decimals={decimals}
           provider={provider}
           address={address}
           isCorrectChain={isCorrectChain}
@@ -112,6 +115,7 @@ export function AgentPage({ agent, provider, address, isCorrectChain, onBack, pu
         />
         <YourSubscriptions
           subs={mySubs}
+          decimals={decimals}
           provider={provider}
           address={address}
           pushToast={pushToast}
@@ -132,6 +136,7 @@ export function AgentPage({ agent, provider, address, isCorrectChain, onBack, pu
         <AttestorQueue
           agent={agent}
           subs={pendingForAttestor}
+          decimals={decimals}
           provider={provider}
           pushToast={pushToast}
           updateToast={updateToast}
@@ -150,6 +155,7 @@ export function AgentPage({ agent, provider, address, isCorrectChain, onBack, pu
 
 function SubscribeCard({
   agent,
+  decimals,
   provider,
   address,
   isCorrectChain,
@@ -158,6 +164,7 @@ function SubscribeCard({
   onAction,
 }: {
   agent: AgentInfo;
+  decimals: number;
   provider: BrowserProvider | null;
   address: string | null;
   isCorrectChain: boolean;
@@ -236,15 +243,16 @@ function SubscribeCard({
         <h3 className="text-sm font-bold text-white">Subscribe</h3>
       </div>
       <p className="text-sm text-slate-400">
-        Pay <span className="font-semibold text-white">${fmtUSD(agent.pricePerPeriod)}</span> aUSD into escrow for one
-        period. Released to the operator once the attestor confirms delivery — refundable automatically if they don't.
+        Pay <span className="font-semibold text-white">${fmtUSD(agent.pricePerPeriod, decimals)}</span> aUSD into escrow
+        for one period. Released to the operator once the attestor confirms delivery — refundable automatically if
+        they don't.
       </p>
 
       {address && (
-        <p className="text-xs text-slate-500 mt-3">Your aUSD balance: ${fmtUSD(balance)}</p>
+        <p className="text-xs text-slate-500 mt-3">Your aUSD balance: ${fmtUSD(balance, decimals)}</p>
       )}
 
-      {insufficientBalance && (
+      {insufficientBalance && canMintAsset && (
         <button
           onClick={handleMint}
           disabled={busy}
@@ -253,6 +261,11 @@ function SubscribeCard({
           {busy && <Loader2 className="w-4 h-4 animate-spin" />}
           Get test aUSD
         </button>
+      )}
+      {insufficientBalance && !canMintAsset && (
+        <p className="text-xs text-slate-500 mt-3">
+          Insufficient balance — bridge or swap into real USDT on BOT Chain to subscribe.
+        </p>
       )}
 
       {!insufficientBalance && needsApproval ? (
@@ -283,6 +296,7 @@ function SubscribeCard({
 
 function YourSubscriptions({
   subs,
+  decimals,
   provider,
   address,
   pushToast,
@@ -290,6 +304,7 @@ function YourSubscriptions({
   onAction,
 }: {
   subs: ReturnType<typeof useAgentSubscriptions>['subscriptions'];
+  decimals: number;
   provider: BrowserProvider | null;
   address: string | null;
   pushToast: (t: Omit<Toast, 'id'>) => number;
@@ -330,7 +345,7 @@ function YourSubscriptions({
             return (
               <div key={s.id} className="flex items-center justify-between rounded-md border border-white/10 px-3.5 py-2.5">
                 <div>
-                  <p className="text-sm font-semibold text-slate-200">#{s.id} · ${fmtUSD(s.amount)}</p>
+                  <p className="text-sm font-semibold text-slate-200">#{s.id} · ${fmtUSD(s.amount, decimals)}</p>
                   <p className="text-xs text-slate-500">Purchased {fmtDate(s.purchasedAt)}</p>
                 </div>
                 <div className="flex items-center gap-2">
@@ -476,6 +491,7 @@ function AskAgentCard({
 function AttestorQueue({
   agent,
   subs,
+  decimals,
   provider,
   pushToast,
   updateToast,
@@ -483,6 +499,7 @@ function AttestorQueue({
 }: {
   agent: AgentInfo;
   subs: ReturnType<typeof useAgentSubscriptions>['subscriptions'];
+  decimals: number;
   provider: BrowserProvider | null;
   pushToast: (t: Omit<Toast, 'id'>) => number;
   updateToast: (id: number, patch: Partial<Toast>) => void;
@@ -525,7 +542,7 @@ function AttestorQueue({
           {subs.map((s) => (
             <div key={s.id} className="flex items-center justify-between rounded-md bg-[#12141A] border border-white/10 px-3.5 py-2.5">
               <div>
-                <p className="text-sm font-semibold text-slate-200">#{s.id} · {shortAddr(s.subscriber)} · ${fmtUSD(s.amount)}</p>
+                <p className="text-sm font-semibold text-slate-200">#{s.id} · {shortAddr(s.subscriber)} · ${fmtUSD(s.amount, decimals)}</p>
                 <p className="text-xs text-slate-500 flex items-center gap-1">
                   <Clock className="w-3 h-3" /> Refundable after {fmtDate(s.deadline)}
                 </p>

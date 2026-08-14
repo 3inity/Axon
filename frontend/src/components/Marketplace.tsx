@@ -1,11 +1,13 @@
 import { Bot } from 'lucide-react';
 import { useAgents, type AgentInfo } from '@/hooks/useAgents';
+import { useAssetDecimals } from '@/hooks/useAssetDecimals';
 import { AgentCard } from '@/components/AgentCard';
 import { contractsConfigured } from '@/lib/constants';
 import { fmtUSD } from '@/lib/format';
 
 export function Marketplace({ onSelect, refreshKey }: { onSelect: (agent: AgentInfo) => void; refreshKey?: number }) {
   const { agents, loading } = useAgents(refreshKey);
+  const decimals = useAssetDecimals();
 
   if (!contractsConfigured) {
     return (
@@ -48,7 +50,7 @@ export function Marketplace({ onSelect, refreshKey }: { onSelect: (agent: AgentI
 
       {agents.length > 1 && (
         <div className="grid sm:grid-cols-2 gap-4 mb-8">
-          <TickerPanel title="Top Earning" rows={topByRevenue.map((a) => ({ name: a.name, value: `$${fmtUSD(a.totalRevenue)}` }))} />
+          <TickerPanel title="Top Earning" rows={topByRevenue.map((a) => ({ name: a.name, value: `$${fmtUSD(a.totalRevenue, decimals)}` }))} />
           <TickerPanel
             title="Most Subscribed"
             rows={topBySubscribers.map((a) => ({ name: a.name, value: `${a.subscriberCount.toString()} subs` }))}
@@ -58,7 +60,7 @@ export function Marketplace({ onSelect, refreshKey }: { onSelect: (agent: AgentI
 
       <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-5">
         {agents.map((agent) => (
-          <AgentCard key={agent.id} agent={agent} onSelect={() => onSelect(agent)} />
+          <AgentCard key={agent.id} agent={agent} decimals={decimals} onSelect={() => onSelect(agent)} />
         ))}
       </div>
     </div>

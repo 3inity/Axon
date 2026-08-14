@@ -4,6 +4,7 @@ import { Loader2, PlusCircle, CheckCircle2 } from 'lucide-react';
 import { getMarketplace } from '@/lib/contracts';
 import { MARKETPLACE_ADDRESS, contractsConfigured } from '@/lib/constants';
 import { toWei } from '@/lib/format';
+import { useAssetDecimals } from '@/hooks/useAssetDecimals';
 import type { Toast } from '@/hooks/useToasts';
 
 type Props = {
@@ -29,8 +30,9 @@ export function RegisterAgentForm({ provider, address, isCorrectChain, pushToast
   const [attestor, setAttestor] = useState('');
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState(false);
+  const decimals = useAssetDecimals();
 
-  const priceWei = safeParse(price);
+  const priceWei = safeParse(price, decimals);
   const disabled =
     !provider || !address || !isCorrectChain || busy || !name.trim() || !priceWei || priceWei === 0n || !isAddress(attestor);
 
@@ -155,10 +157,10 @@ export function RegisterAgentForm({ provider, address, isCorrectChain, pushToast
   );
 }
 
-function safeParse(input: string): bigint | null {
+function safeParse(input: string, decimals: number): bigint | null {
   if (!input || !input.trim()) return null;
   try {
-    return toWei(input);
+    return toWei(input, decimals);
   } catch {
     return null;
   }

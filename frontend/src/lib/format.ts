@@ -1,12 +1,16 @@
-import { formatEther, parseEther } from 'ethers';
+import { formatUnits, parseUnits } from 'ethers';
 
 export function shortAddr(addr?: string | null): string {
   if (!addr) return '';
   return `${addr.slice(0, 6)}…${addr.slice(-4)}`;
 }
 
-export function fmtUSD(wei: bigint, maxFrac = 2): string {
-  const s = formatEther(wei);
+// decimals defaults to 18 for backward compatibility, but callers should
+// pass the settlement asset's actual decimals (6 for real USDT, 18 for
+// aUSD) wherever the value came from an on-chain amount — see
+// useAssetDecimals.
+export function fmtUSD(wei: bigint, decimals = 18, maxFrac = 2): string {
+  const s = formatUnits(wei, decimals);
   const [whole, frac] = s.split('.');
   const withCommas = whole.replace(/\B(?=(\d{3})+(?!\d))/g, ',');
   if (!frac) return withCommas;
@@ -17,8 +21,8 @@ export function fmtPct(bps: number, digits = 2): string {
   return `${(bps / 100).toFixed(digits)}%`;
 }
 
-export function toWei(input: string): bigint {
-  return parseEther(input || '0');
+export function toWei(input: string, decimals = 18): bigint {
+  return parseUnits(input || '0', decimals);
 }
 
 export function fmtDate(epochSeconds: bigint | number): string {

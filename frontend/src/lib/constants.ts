@@ -37,6 +37,13 @@ export const MARKETPLACE_ADDRESS = import.meta.env.VITE_AXON_MARKETPLACE_ADDRESS
 export const ASSET_ADDRESS = import.meta.env.VITE_AXON_ASSET_ADDRESS as string | undefined;
 export const contractsConfigured = Boolean(MARKETPLACE_ADDRESS && ASSET_ADDRESS);
 
+// Real bridged USDT on BOT Chain Mainnet (6 decimals) — verified via the
+// chain's Blockscout API and CoinGecko, see the repo README for details.
+// Used only to hide the testnet-only "mint test aUSD" faucet button when
+// the configured asset is real USDT, which has no public mint().
+export const USDT_ADDRESS = '0xaBabc7Ddc03e501d190C676BF3d92ef0e6e87a3C';
+export const canMintAsset = Boolean(ASSET_ADDRESS) && ASSET_ADDRESS?.toLowerCase() !== USDT_ADDRESS.toLowerCase();
+
 export const ASSET_ABI = [
   'function balanceOf(address) view returns (uint256)',
   'function allowance(address owner, address spender) view returns (uint256)',

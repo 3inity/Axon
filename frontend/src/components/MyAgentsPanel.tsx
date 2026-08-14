@@ -2,6 +2,7 @@ import { useState } from 'react';
 import type { BrowserProvider } from 'ethers';
 import { Bot, Loader2, Pause, Play, ArrowRight, PenLine } from 'lucide-react';
 import { useAgents, type AgentInfo } from '@/hooks/useAgents';
+import { useAssetDecimals } from '@/hooks/useAssetDecimals';
 import { getMarketplace } from '@/lib/contracts';
 import { MARKETPLACE_ADDRESS } from '@/lib/constants';
 import { fmtUSD, shortAddr } from '@/lib/format';
@@ -18,6 +19,7 @@ type Props = {
 export function MyAgentsPanel({ provider, address, pushToast, updateToast, onSelect }: Props) {
   const [refreshKey, setRefreshKey] = useState(0);
   const { agents, loading } = useAgents(refreshKey);
+  const decimals = useAssetDecimals();
   const bump = () => setRefreshKey((k) => k + 1);
 
   if (!address) {
@@ -53,6 +55,7 @@ export function MyAgentsPanel({ provider, address, pushToast, updateToast, onSel
             <AgentRow
               key={agent.id}
               agent={agent}
+              decimals={decimals}
               address={address}
               provider={provider}
               pushToast={pushToast}
@@ -69,6 +72,7 @@ export function MyAgentsPanel({ provider, address, pushToast, updateToast, onSel
 
 function AgentRow({
   agent,
+  decimals,
   address,
   provider,
   pushToast,
@@ -77,6 +81,7 @@ function AgentRow({
   onSelect,
 }: {
   agent: AgentInfo;
+  decimals: number;
   address: string;
   provider: BrowserProvider | null;
   pushToast: (t: Omit<Toast, 'id'>) => number;
@@ -152,7 +157,7 @@ function AgentRow({
       </div>
 
       <div className="mt-4 flex items-center gap-5 text-xs text-slate-500">
-        <span>${fmtUSD(agent.pricePerPeriod)} / period</span>
+        <span>${fmtUSD(agent.pricePerPeriod, decimals)} / period</span>
         <span>{agent.subscriberCount.toString()} subscriptions</span>
         <span>{agent.completedPeriods.toString()} delivered</span>
         <span className={agent.active ? 'text-emerald-400 font-semibold' : 'text-amber-400 font-semibold'}>

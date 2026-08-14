@@ -10,7 +10,7 @@ function fmtPeriod(seconds: bigint): string {
   return `${Math.round(hours)}h`;
 }
 
-export function AgentCard({ agent, onSelect }: { agent: AgentInfo; onSelect: () => void }) {
+export function AgentCard({ agent, decimals, onSelect }: { agent: AgentInfo; decimals: number; onSelect: () => void }) {
   const completionRate =
     agent.subscriberCount > 0n ? Math.round((Number(agent.completedPeriods) / Number(agent.subscriberCount)) * 100) : null;
 
@@ -33,7 +33,7 @@ export function AgentCard({ agent, onSelect }: { agent: AgentInfo; onSelect: () 
       <p className="text-xs text-slate-500 mt-0.5">Operated by {shortAddr(agent.operator)}</p>
 
       <div className="mt-4 flex items-baseline gap-1">
-        <span className="text-xl font-bold text-white">${fmtUSD(agent.pricePerPeriod)}</span>
+        <span className="text-xl font-bold text-white">${fmtUSD(agent.pricePerPeriod, decimals)}</span>
         <span className="text-xs text-slate-500">/ {fmtPeriod(agent.periodDuration)}</span>
       </div>
 

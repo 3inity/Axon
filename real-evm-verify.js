@@ -23,8 +23,8 @@ function findImports(importPath) {
   return { error: "File not found: " + importPath };
 }
 
-function compile(files) {
-  const sources = {};
+function compile(files, extraSources) {
+  const sources = { ...extraSources };
   for (const f of files) {
     sources[f] = { content: fs.readFileSync(path.join(__dirname, "contracts", f), "utf8") };
   }
@@ -48,10 +48,30 @@ function compile(files) {
   return output;
 }
 
+// Stand-in for "an already-deployed real token" (like bridged USDT, which
+// uses 6 decimals and has no public mint()) to prove the ASSET_ADDRESS
+// deploy path and decimals-aware frontend math both work correctly with a
+// non-18-decimal token — see the two USDT-path tests below.
+const SIX_DECIMAL_TOKEN_SOURCE = `
+// SPDX-License-Identifier: MIT
+pragma solidity ^0.8.24;
+import "@openzeppelin/contracts/token/ERC20/ERC20.sol";
+contract SixDecimalToken is ERC20 {
+    constructor() ERC20("Stand-in USDT", "USDT") {
+        _mint(msg.sender, 1_000_000 * 10 ** decimals());
+    }
+    function decimals() public pure override returns (uint8) {
+        return 6;
+    }
+}
+`;
+
 async function main() {
   const output = compile(["AxonUSD.sol", "AxonMarketplace.sol"]);
   const usdArtifact = output.contracts["AxonUSD.sol"]["AxonUSD"];
   const marketArtifact = output.contracts["AxonMarketplace.sol"]["AxonMarketplace"];
+  const tokenOutput = compile([], { "SixDecimalToken.sol": { content: SIX_DECIMAL_TOKEN_SOURCE } });
+  const sixDecArtifact = tokenOutput.contracts["SixDecimalToken.sol"]["SixDecimalToken"];
 
   const [deployer, operator, attestor, user1, user2] = await hre.ethers.getSigners();
 
@@ -233,6 +253,51 @@ async function main() {
       reverted2 = /not operator/.test(e.message);
     }
     assert.ok(reverted2, "expected setActive revert");
+  });
+
+  await test("ASSET_ADDRESS path: AxonMarketplace works with an existing 6-decimal token, like real USDT", async () => {
+    // Mirrors exactly what deploy.js does when ASSET_ADDRESS is set: skip
+    // deploying AxonUSD, wire the marketplace straight to the existing token.
+    const usdtStandIn = await deploy(sixDecArtifact, [], deployer);
+    assert.strictEqual(await usdtStandIn.decimals(), 6n);
+    const market = await deploy(marketArtifact, [await usdtStandIn.getAddress()], deployer);
+
+    const price = hre.ethers.parseUnits("100", 6); // 100 * 10^6, NOT 10^18
+    await (await market.connect(operator).registerAgent("Signal Bot", "ipfs://meta", price, PERIOD, attestor.address)).wait();
+
+    await (await usdtStandIn.transfer(user1.address, price)).wait(); // SixDecimalToken has no public mint()
+    await (await usdtStandIn.connect(user1).approve(await market.getAddress(), price)).wait();
+    await (await market.connect(user1).subscribe(0)).wait();
+    assert.strictEqual(
+      await usdtStandIn.balanceOf(await market.getAddress()),
+      price,
+      "6-decimal escrow amount should be exact, no 10^12 drift"
+    );
+
+    const balBefore = await usdtStandIn.balanceOf(operator.address);
+    await (await market.connect(attestor).completeSubscription(0)).wait();
+    const balAfter = await usdtStandIn.balanceOf(operator.address);
+    assert.strictEqual(balAfter - balBefore, price, "operator should receive the exact 6-decimal amount");
+
+    const agent = await market.getAgent(0);
+    assert.strictEqual(agent.totalRevenue, price);
+  });
+
+  await test("ASSET_ADDRESS path: refund returns funds in correct 6-decimal units", async () => {
+    const usdtStandIn = await deploy(sixDecArtifact, [], deployer);
+    const market = await deploy(marketArtifact, [await usdtStandIn.getAddress()], deployer);
+
+    const price = hre.ethers.parseUnits("250", 6);
+    await (await market.connect(operator).registerAgent("Signal Bot", "ipfs://meta", price, PERIOD, attestor.address)).wait();
+    await (await usdtStandIn.transfer(user1.address, price)).wait();
+    await (await usdtStandIn.connect(user1).approve(await market.getAddress(), price)).wait();
+    await (await market.connect(user1).subscribe(0)).wait();
+
+    await increaseTime(PERIOD + 3 * 24 * 60 * 60 + 1);
+    const balBefore = await usdtStandIn.balanceOf(user1.address);
+    await (await market.connect(user1).claimRefund(0)).wait();
+    const balAfter = await usdtStandIn.balanceOf(user1.address);
+    assert.strictEqual(balAfter - balBefore, price, "refund should return the exact 6-decimal amount, no mismatch");
   });
 
   console.log(`\n${passed} test(s) passed on a real in-process EVM (Hardhat network).`);

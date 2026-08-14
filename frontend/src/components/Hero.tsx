@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { ArrowRight, ShieldCheck, Bot, Sparkles } from 'lucide-react';
 import { useAgents } from '@/hooks/useAgents';
+import { useAssetDecimals } from '@/hooks/useAssetDecimals';
 import { fmtUSD } from '@/lib/format';
 import { CHAIN_ID_DEC } from '@/lib/constants';
 
@@ -25,6 +26,7 @@ function Sparkline() {
 
 export function Hero({ onLaunch, launchLabel }: Props) {
   const { agents, loading } = useAgents();
+  const decimals = useAssetDecimals();
   const liveAgents = agents.filter((a) => a.active).length;
   const totalRevenue = agents.reduce((sum, a) => sum + a.totalRevenue, 0n);
 
@@ -75,7 +77,7 @@ export function Hero({ onLaunch, launchLabel }: Props) {
           />
           <StatCard
             label="Confirmed Payouts"
-            value={loading ? '—' : `$${fmtUSD(totalRevenue)}`}
+            value={loading ? '—' : `$${fmtUSD(totalRevenue, decimals)}`}
             icon={<Sparkles className="w-3.5 h-3.5 text-[#00D9A3]" />}
           />
           <StatCard label="Network" value="BOT Chain" sub={`Chain ID ${CHAIN_ID_DEC}`} />
