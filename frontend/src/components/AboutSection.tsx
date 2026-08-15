@@ -1,7 +1,9 @@
 import { FileCode2, Github, ScrollText } from 'lucide-react';
-import { EXPLORER_BASE } from '@/lib/constants';
+import { EXPLORER_BASE, IS_MAINNET, canMintAsset } from '@/lib/constants';
+import { useAssetSymbol } from '@/hooks/useAssetSymbol';
 
 export function AboutSection() {
+  const symbol = useAssetSymbol();
   return (
     <section id="about" className="bg-slate-50 py-20">
       <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 grid lg:grid-cols-2 gap-12">
@@ -42,9 +44,11 @@ export function AboutSection() {
             />
           </div>
           <p className="mt-5 text-xs text-slate-400 leading-relaxed">
-            This is a hackathon build on BOT Chain Testnet: aUSD is a freely-mintable test
-            stablecoin, not real money, and any AI answers shown are generated live for
-            demonstration purposes.
+            This is a hackathon build on BOT Chain {IS_MAINNET ? 'Mainnet' : 'Testnet'}
+            {canMintAsset
+              ? `: ${symbol} is a freely-mintable test stablecoin, not real money`
+              : `, settling in real bridged ${symbol}`}
+            , and any AI answers shown are generated live for demonstration purposes.
           </p>
         </div>
       </div>

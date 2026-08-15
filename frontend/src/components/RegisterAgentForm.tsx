@@ -5,6 +5,7 @@ import { getMarketplace } from '@/lib/contracts';
 import { MARKETPLACE_ADDRESS, contractsConfigured } from '@/lib/constants';
 import { toWei } from '@/lib/format';
 import { useAssetDecimals } from '@/hooks/useAssetDecimals';
+import { useAssetSymbol } from '@/hooks/useAssetSymbol';
 import type { Toast } from '@/hooks/useToasts';
 
 type Props = {
@@ -31,6 +32,7 @@ export function RegisterAgentForm({ provider, address, isCorrectChain, pushToast
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState(false);
   const decimals = useAssetDecimals();
+  const symbol = useAssetSymbol();
 
   const priceWei = safeParse(price, decimals);
   const disabled =
@@ -100,7 +102,7 @@ export function RegisterAgentForm({ provider, address, isCorrectChain, pushToast
         </div>
         <div className="grid grid-cols-2 gap-3">
           <div>
-            <label className="block text-xs font-semibold text-slate-400 mb-1.5">Price per period (aUSD)</label>
+            <label className="block text-xs font-semibold text-slate-400 mb-1.5">Price per period ({symbol})</label>
             <input
               value={price}
               onChange={(e) => setPrice(e.target.value)}

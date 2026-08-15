@@ -44,6 +44,18 @@ export const contractsConfigured = Boolean(MARKETPLACE_ADDRESS && ASSET_ADDRESS)
 export const USDT_ADDRESS = '0xaBabc7Ddc03e501d190C676BF3d92ef0e6e87a3C';
 export const canMintAsset = Boolean(ASSET_ADDRESS) && ASSET_ADDRESS?.toLowerCase() !== USDT_ADDRESS.toLowerCase();
 
+// Known settlement-token symbols by address (lowercase), checked BEFORE
+// trusting a live on-chain symbol() call. Real Tether/USDT deployments are
+// notorious for a non-standard symbol()/name() ABI encoding on many chains,
+// so a live call can revert or return garbage where decimals() succeeds
+// fine — this lookup means the label is correct regardless. (Same fix
+// applied to Botfolio and Meridian after hardcoded "mUSD" labels kept
+// showing on real-USDT deployments — applying it here up front instead of
+// waiting to hit it a third time.)
+export const KNOWN_TOKEN_SYMBOLS: Record<string, string> = {
+  [USDT_ADDRESS.toLowerCase()]: 'USDT',
+};
+
 export const ASSET_ABI = [
   'function balanceOf(address) view returns (uint256)',
   'function allowance(address owner, address spender) view returns (uint256)',

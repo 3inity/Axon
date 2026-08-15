@@ -16,6 +16,7 @@ import type { AgentInfo } from '@/hooks/useAgents';
 import { useAgentSubscriptions } from '@/hooks/useAgentSubscriptions';
 import { useAssetInfo } from '@/hooks/useAssetInfo';
 import { useAssetDecimals } from '@/hooks/useAssetDecimals';
+import { useAssetSymbol } from '@/hooks/useAssetSymbol';
 import { getAsset, getMarketplace } from '@/lib/contracts';
 import { MARKETPLACE_ADDRESS, ASSET_ADDRESS, canMintAsset } from '@/lib/constants';
 import { fmtUSD, shortAddr, fmtDate } from '@/lib/format';
@@ -173,6 +174,7 @@ function SubscribeCard({
   onAction: () => void;
 }) {
   const [busy, setBusy] = useState(false);
+  const symbol = useAssetSymbol();
   const { balance, allowance, reload } = useAssetInfo(ASSET_ADDRESS, address, MARKETPLACE_ADDRESS, 0);
 
   const needsApproval = allowance < agent.pricePerPeriod;
@@ -181,13 +183,13 @@ function SubscribeCard({
   async function handleMint() {
     if (!provider || !ASSET_ADDRESS || !address) return;
     setBusy(true);
-    const id = pushToast({ status: 'pending', title: 'Minting test aUSD…' });
+    const id = pushToast({ status: 'pending', title: `Minting test ${symbol}…` });
     try {
       const signer = await provider.getSigner();
       const asset = getAsset(signer, ASSET_ADDRESS);
       const tx = await asset.mint(address, agent.pricePerPeriod * 10n);
       const receipt = await tx.wait();
-      updateToast(id, { status: 'success', title: 'Minted test aUSD', txHash: receipt.hash });
+      updateToast(id, { status: 'success', title: `Minted test ${symbol}`, txHash: receipt.hash });
       reload();
     } catch (e: any) {
       updateToast(id, { status: 'error', title: 'Mint failed', message: e?.shortMessage ?? e?.message });
@@ -199,7 +201,7 @@ function SubscribeCard({
   async function handleApprove() {
     if (!provider || !ASSET_ADDRESS) return;
     setBusy(true);
-    const id = pushToast({ status: 'pending', title: 'Approving aUSD…' });
+    const id = pushToast({ status: 'pending', title: `Approving ${symbol}…` });
     try {
       const signer = await provider.getSigner();
       const asset = getAsset(signer, ASSET_ADDRESS);
@@ -243,13 +245,13 @@ function SubscribeCard({
         <h3 className="text-sm font-bold text-white">Subscribe</h3>
       </div>
       <p className="text-sm text-slate-400">
-        Pay <span className="font-semibold text-white">${fmtUSD(agent.pricePerPeriod, decimals)}</span> aUSD into escrow
+        Pay <span className="font-semibold text-white">${fmtUSD(agent.pricePerPeriod, decimals)}</span> {symbol} into escrow
         for one period. Released to the operator once the attestor confirms delivery — refundable automatically if
         they don't.
       </p>
 
       {address && (
-        <p className="text-xs text-slate-500 mt-3">Your aUSD balance: ${fmtUSD(balance, decimals)}</p>
+        <p className="text-xs text-slate-500 mt-3">Your {symbol} balance: ${fmtUSD(balance, decimals)}</p>
       )}
 
       {insufficientBalance && canMintAsset && (
@@ -259,7 +261,7 @@ function SubscribeCard({
           className="w-full mt-4 inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-md border border-white/15 hover:bg-white/5 disabled:opacity-40 text-slate-200 text-sm font-semibold transition-colors"
         >
           {busy && <Loader2 className="w-4 h-4 animate-spin" />}
-          Get test aUSD
+          Get test {symbol}
         </button>
       )}
       {insufficientBalance && !canMintAsset && (
@@ -275,7 +277,7 @@ function SubscribeCard({
           className="w-full mt-4 inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-md border border-white/15 hover:bg-white/5 disabled:opacity-40 disabled:cursor-not-allowed text-slate-200 text-sm font-semibold transition-colors"
         >
           {busy && <Loader2 className="w-4 h-4 animate-spin" />}
-          Approve aUSD
+          Approve {symbol}
         </button>
       ) : !insufficientBalance ? (
         <button
